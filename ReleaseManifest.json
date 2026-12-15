@@ -1,0 +1,36 @@
+{
+  "version": "0.1",
+  "component": "LegacyXcode",
+  "packages": [
+    {
+      "file": "LegacySwift-0.1-macos-arm64.tar.gz",
+      "bytes": 389024634,
+      "sha256": "89382f7aea171735f2a86a76e124de8b64e088999c61c50701583e68eb7c446f",
+      "configuration": {
+        "swift_frontend": "Packages/LegacySwift-macos-arm64/macos-arm64/compiler/bin/swift-frontend",
+        "swift_resources": "Packages/SwiftResources"
+      }
+    },
+    {
+      "file": "LegacySwift-0.1-macos-x86_64.tar.gz",
+      "bytes": 397118658,
+      "sha256": "b5f1413fd6e32d6340b9a4b22993e592cc82a43af33e25d4a849e3afffce46de",
+      "host": "macos-x86_64",
+      "standalone": true,
+      "frontends": {
+        "bin/swift-frontend": "8b6157f629ca258b5848230b8adec638bbabe039dd1b5d1a3dede447e60c317f"
+      }
+    },
+    {
+      "file": "LegacySwift-0.1-ios-arm64.tar.gz",
+      "bytes": 247660239,
+      "sha256": "e1d5acdf7b0fc5235801f5681dcb93180fb43e0fc7ffc14b2f18a6fbbd56b8f1",
+      "host": "ios-arm64",
+      "standalone": true,
+      "frontends": {
+        "ios-arm64/toolchains/swift563-legacy/usr/bin/swift-frontend": "662d595c483ae815abb9871e005165d3093e158f10bc3d15947cc7621c1c7be9",
+        "ios-arm64/toolchains/swift563-arm64/usr/bin/swift-frontend": "f41004ab0c401a74d15404e6fd6eeb771ca9b564424057f4e999256c7a396b3a"
+      }
+    }
+  ]
+}
