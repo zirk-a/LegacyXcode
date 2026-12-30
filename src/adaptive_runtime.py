@@ -315,6 +315,11 @@ def build_lane(core,proj,model,d,settings,work,version,lane_module,cfg):
     core.ADAPTIVE_BUILD_ROOT=work/'Builds';exec(compile(tree,str(Path(core.__file__)),'exec'),core.__dict__)
     core.link_and_package=wrap_package;core.new_directory=isolated_dir
     s=dict(settings,IPHONEOS_DEPLOYMENT_TARGET=version,LEGACY_LINK_BACKEND='Automatic',LEGACY_POSTLINK_BACKEND='Automatic',LEGACY_BUILD_BACKEND='LegacySwift')
+    if settings.get('_LEGACY_ADAPTIVE_EXPLICIT_STORAGE'):
+        s['_LEGACY_ADAPTIVE_LANE_ROOT']=str(work)
+    s['LEGACY_BUILD_INTERMEDIATES_DIR']=''
+    s['LEGACY_BUILD_PRODUCTS_DIR']=''
+    s['LEGACY_SWIFT_COMPILE_SURFACE']='Default'
     log('ISOLATED_BUILD_ROOT',core.ADAPTIVE_BUILD_ROOT)
     try:core.compile_local(proj,model,d,s,cfg,'Automatic','Automatic')
     finally:core.compile_local=old_compile;core.link_and_package=original_package;core.new_directory=old_new_dir;core.HOME=old_home;subprocess.Popen=original_popen
@@ -587,7 +592,7 @@ def preserve_bootstrap_uikit(exe,oldexe,newexe):
         return '%d.%d.%d/compat=%d.%d.%d'%(v>>16,(v>>8)&255,v&255,c>>16,(c>>8)&255,c&255)
     log('ADAPTIVE_BOOTSTRAP_NATIVE_UIKIT',identity(selected),'IOS4_DONOR',identity(older),'IOS5PLUS_DONOR',identity(newer),'DEVICE_VALIDATION_REQUIRED')
 
-def package_adaptive(core,lane_module,work,results,cyberkit=False,minimum_ios="4.3"):
+def package_adaptive(core,lane_module,work,results,cyberkit=False,minimum_ios="4.3", *, output_dir=None):
     old_app,old_info,oldfw,oldexe=results['4.1'];new_app,new_info,newfw,newexe=results['5.0']
     # Keep the original application identity. Never silently mix resources from two different targets.
     for k in ('CFBundleIdentifier','CFBundleExecutable','CFBundlePackageType'):
@@ -642,7 +647,7 @@ def package_adaptive(core,lane_module,work,results,cyberkit=False,minimum_ios="4
         ep=work/'ExistingEntitlements.plist';ep.write_bytes(plistlib.dumps(ent));flag+=str(ep)
     run([ldid,flag,exe]);exe.chmod(0o755)
     compact_lanes(app,ldid)
-    dest=Path(core.HOME)/'Downloads'/(exe_name+'-Adaptive-iOS'+minimum_ios+'-10-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(os.getpid())+'.ipa')
+    dest=(Path(output_dir) if output_dir is not None else Path(core.HOME)/'Downloads')/(exe_name+'-Adaptive-iOS'+minimum_ios+'-10-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(os.getpid())+'.ipa')
     temp=work/'output.ipa'
     with zipfile.ZipFile(temp,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for p in sorted(app.rglob('*')):
@@ -656,6 +661,7 @@ def build_adaptive(core,proj,model,d,settings,cfg):
     version=settings.get('IPHONEOS_DEPLOYMENT_TARGET','').strip()
     need(version in ('4.1','4.3','4.3.5'),'Adaptive mode currently requires the iOS 4.1/4.3 deployment profile')
     s=dict(settings)
+    need(s.get('LEGACY_SWIFT_COMPILE_SURFACE','Default') in ('','Default'),'Swift 5.1.5 Interfaces is selectable for the standard iOS 5.0 profile only')
     wasm=s.get('LEGACY_WASM_RUNTIME','Automatic').strip() or 'Automatic'
     need(wasm in ('Automatic','WAMR','CyberKit'),'Unsupported Adaptive WebAssembly backend: '+wasm)
     if wasm=='CyberKit':log('ADAPTIVE_CYBERKIT_EXPERIMENTAL','NATIVE_PROFILE_SETTINGS_PRESERVED','DEVICE_TEST_REQUIRED')
@@ -672,14 +678,20 @@ def build_adaptive(core,proj,model,d,settings,cfg):
     # larger working set may use the user's existing mounted project volume.
     scratch=Path('/private/var/tmp')
     if wasm=='CyberKit':
-        external=Path('/Volumes/Zirk-a')
-        if external.is_dir() and os.path.ismount(str(external)) and os.access(str(external),os.W_OK):
+        external=core.legacy_project_volume(proj)
+        if external is not None and external.is_dir() and os.path.ismount(str(external)) and os.access(str(external),os.W_OK):
             scratch=external
         log('ADAPTIVE_SCRATCH',scratch,'FREE_BYTES',shutil.disk_usage(scratch).free,
             'DOWNLOADS_FREE_BYTES',shutil.disk_usage(Path(core.HOME)/'Downloads').free)
     # The outer build launcher already owns its normal operation lock.
-    with tempfile.TemporaryDirectory(prefix='LegacyXcode-Adaptive-',dir=str(scratch)) as td:
+    # Configurable Adaptive build locations.
+    selected=core.legacy_intermediates(proj,s)
+    products=core.legacy_destination(proj,s,'LEGACY_BUILD_PRODUCTS_DIR')
+    if selected is not None:
+        scratch=selected
+        s['_LEGACY_ADAPTIVE_EXPLICIT_STORAGE']=True
+    with core.legacy_storage_environment(selected), tempfile.TemporaryDirectory(prefix='LegacyXcode-Adaptive-',dir=str(scratch)) as td:
         work=Path(td);results={}
         for v,folder in [('4.1','iOS4'),('5.0','iOS5Plus')]:results[v]=build_lane(core,proj,model,d,s,work/folder,v,lane_module,cfg)
         need(sha(pb.read_bytes())==before,'Project changed during build')
-        return package_adaptive(core,lane_module,work,results,cyberkit=(wasm=='CyberKit'),minimum_ios=version)
+        return package_adaptive(core,lane_module,work,results,cyberkit=(wasm=='CyberKit'),minimum_ios=version, output_dir=products)

@@ -25,7 +25,7 @@ Requires Xcode 13.4.1, Python 3, Xcode command-line tools, `ldid` for signing wh
 
 ## Install
 
-1. Download [the installer](https://github.com/zirk-a/LegacyXcode/releases/download/v0.1/Install-LegacyXcode.command) and the required runtime below.
+1. Download [the installer](https://github.com/zirk-a/LegacyXcode/releases/download/v0.2/Install-LegacyXcode.command) and the required runtime below.
 2. Download the compiler for your Mac and any optional components you need. Keep all `.tar.gz` packages compressed in the same folder.
 3. Open the installer, select Xcode 13.4.1, the package folder, the components and the installation location (an external disk is supported).
 4. Open Xcode after installation completes.
@@ -37,7 +37,9 @@ Requires Xcode 13.4.1, Python 3, Xcode command-line tools, `ldid` for signing wh
 | Go compiler (optional) | [Download](https://github.com/zirk-a/LegacyGo/releases/download/v0.1/LegacyGo-0.1-macos-arm64.tar.gz) | [Download](https://github.com/zirk-a/LegacyGo/releases/download/v0.1/LegacyGo-0.1-macos-x86_64.tar.gz) |
 | Rust compiler (optional) | [Download](https://github.com/zirk-a/LegacyRust/releases/download/v0.1/LegacyRust-0.1-macos-arm64.tar.gz) | [Download](https://github.com/zirk-a/LegacyRust/releases/download/v0.1/LegacyRust-0.1-macos-x86_64.tar.gz) |
 | WAMR (optional) | [Download](https://github.com/zirk-a/LegacyWasm/releases/download/v0.1/LegacyWASM-0.1-ios-armv7.tar.gz) | Same runtime |
-| CyberKit (optional) | [Download](https://github.com/zirk-a/LegacyWasm/releases/download/v0.1/LegacyCyberKit-0.1-ios-armv7.tar.gz) | Same runtime |
+| CyberKit (optional) | [Download](https://github.com/zirk-a/LegacyWasm/releases/download/v0.2/LegacyCyberKit-0.2-ios-armv7.tar.gz) | Same runtime |
+
+LegacyXcode 0.2 requires CyberKit 0.2. The compilers and the other packages are unchanged: packages already downloaded for 0.1 can be reused.
 
 The LegacyXcode Core is embedded in the installer. Standalone iOS-hosted Swift frontends are available separately in the [release](https://github.com/zirk-a/LegacyXcode/releases/tag/v0.1); they are not required to install LegacyXcode on a Mac.
 
@@ -54,13 +56,16 @@ The LegacyXcode Core is embedded in the installer. Standalone iOS-hosted Swift f
 | Post-Linking Backend | Automatic |
 | WebAssembly Runtime | Automatic, WAMR or CyberKit |
 | Enable JIT | No, unless required and supported by the device |
+| WebAssembly Startup | Normal. Fast (CyberKit only) makes large modules start much sooner |
+| Keep Prepared WebAssembly Functions | No. Yes reuses the prepared functions at the next launch, with Fast |
+| Keep WebAssembly Instance | No. Yes (CyberKit only) preserves memory and globals between calls |
 | Hide Expected Deployment Warnings | Optional; full diagnostics remain in the report |
 
 4. Select the **Legacy Build** scheme and press **⌘B**. The IPA and TXT build report are saved to Downloads. Install the IPA with your usual compatible legacy-device installation tools.
 
 For one IPA spanning iOS 4 and later versions, select the experimental iOS 4.1 deployment target and set both linking and post-linking to **Adaptive**. Use **Automatic** for a conventional single-payload build. Existing native projects may use the same backend; external static dependencies can be supplied through the project dependency manifest. Third-party dependency compilation remains project-dependent.
 
-Use **Legacy Build → Manage Toolchains…** to add components and access the installation and build cache. To remove LegacyXcode, run [the uninstaller](https://github.com/zirk-a/LegacyXcode/releases/download/v0.1/Uninstall-LegacyXcode.command); it allows you to retain installed packages. Restore any Sequoia patch separately after uninstalling LegacyXcode.
+Use **Legacy Build → Manage Toolchains…** to add components and access the installation and build cache. To remove LegacyXcode, run [the uninstaller](https://github.com/zirk-a/LegacyXcode/releases/download/v0.2/Uninstall-LegacyXcode.command); it allows you to retain installed packages. Restore any Sequoia patch separately after uninstalling LegacyXcode.
 
 ## Limitations
 

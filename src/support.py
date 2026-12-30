@@ -109,7 +109,7 @@ def close_xcode_normally(exe):
     if not active:
         return
     log('XCODE_ACTIVE_PIDS', active)
-    log('Richiesta di uscita normale; salva eventuali modifiche se Xcode lo chiede.')
+    log('Requesting a normal quit. Save any changes if Xcode asks.')
     jxa = "\nObjC.import('AppKit');\nfunction run(argv) {\n    var expected = argv[0];\n    var result = [];\n    for (var i=1; i<argv.length; i++) {\n        var pid = Number(argv[i]);\n        var app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(pid);\n        if (!app || app.isNil()) { result.push(pid + ': not registered'); continue; }\n        var actual = ObjC.unwrap(app.executableURL.path);\n        if (actual !== expected) { result.push(pid + ': path mismatch'); continue; }\n        result.push(pid + ': graceful quit requested=' + Boolean(app.terminate));\n    }\n    return result.join('\\n');\n}\n"
     try:
         q = subprocess.run(['/usr/bin/osascript', '-l', 'JavaScript', '-e', jxa, str(exe), *map(str, active)], capture_output=True, text=True, errors='replace', timeout=15)
@@ -125,7 +125,7 @@ def close_xcode_normally(exe):
     remaining = processes(exe)
     if remaining:
         log('XCODE_STILL_ACTIVE', remaining)
-        raise RuntimeError("Xcode non ha completato l'uscita normale. Nessuna modifica applicata. Riavvia il Mac senza riaprire Xcode e rilancia il comando.")
+        raise RuntimeError('Xcode did not quit normally. Nothing was changed. Restart the Mac without reopening Xcode and run the command again.')
 
 def version(v):
     if not isinstance(v, str) or not re.fullmatch('\\d+(?:\\.\\d+){1,2}', v):
@@ -141,13 +141,13 @@ def extend(v):
         a = list(v)
         kind = 'array'
     else:
-        raise RuntimeError('Formato lista deployment non riconosciuto')
+        raise RuntimeError('Unrecognized deployment list format')
     if not a:
         raise RuntimeError('Lista deployment vuota')
     for x in a:
         version(x)
     if not any((version(x) >= (9, 0, 0) for x in a)):
-        raise RuntimeError('Lista non riconosciuta come deployment iOS moderno')
+        raise RuntimeError('Not recognized as a modern iOS deployment list')
     missing = [x for x in LEGACY if x not in a]
     descending = len(a) > 1 and version(a[0]) > version(a[-1])
     out = sorted(a + missing, key=version, reverse=descending) if a == sorted(a, key=version, reverse=descending) else a + list(reversed(missing)) if descending else missing + a
@@ -213,7 +213,7 @@ def sdk_files(app):
         sdk = sdkroot / 'iPhoneOS.sdk'
     sdk = sdk.resolve(strict=True)
     if sdk.parent != sdkroot.resolve():
-        raise RuntimeError('SDK esterno alla piattaforma: non modificato')
+        raise RuntimeError('SDK outside the platform: not modified')
     result = []
     for f in (sdk / 'SDKSettings.plist', sdk / 'SDKSettings.json', platform / 'Info.plist'):
         if f.is_file():
@@ -223,7 +223,7 @@ def sdk_files(app):
             if p not in [x[0] for x in result]:
                 result.append((p, p.parent == sdk))
     if not any((s for _, s in result)):
-        raise RuntimeError('SDKSettings iPhoneOS non trovato')
+        raise RuntimeError('iPhoneOS SDKSettings not found')
     return result
 
 def check_sdk(d, original):
@@ -253,7 +253,7 @@ def unique(paths, what):
     return paths[0]
 
 CATEGORY = 'Legacy Build Settings'
-SETTINGS = [('LEGACY_BUILD_BACKEND', 'Build Backend', ['Apple', 'LegacySwift', 'Custom'], 'Apple'), ('LEGACY_LINK_BACKEND', 'Linking Backend', ['Automatic', 'Apple ld64', 'LegacySwift', 'Custom', 'Adaptive'], 'Automatic'), ('LEGACY_POSTLINK_BACKEND', 'Post-Linking Backend', ['Automatic', 'LegacySwift', 'Custom', 'Disabled', 'Adaptive'], 'Automatic'), ('LEGACY_BUILD_SCRIPT', 'Build Backend Script', None, ''), ('LEGACY_LINK_SCRIPT', 'Linking Backend Script', None, ''), ('LEGACY_POSTLINK_SCRIPT', 'Post-Linking Backend Script', None, ''), ('LEGACY_WASM_RUNTIME', 'WebAssembly Runtime', ['Automatic', 'WAMR', 'CyberKit'], 'Automatic'), ('LEGACY_ENABLE_JIT', 'Enable JIT', ['NO', 'YES'], 'NO'), ('LEGACY_HIDE_EXPECTED_DEPLOYMENT_WARNINGS', 'Hide Expected Deployment Warnings', ['NO', 'YES'], 'NO')]
+SETTINGS = [('LEGACY_BUILD_BACKEND', 'Build Backend', ['Apple', 'LegacySwift', 'Custom'], 'Apple'), ('LEGACY_LINK_BACKEND', 'Linking Backend', ['Automatic', 'Apple ld64', 'LegacySwift', 'Custom', 'Adaptive'], 'Automatic'), ('LEGACY_POSTLINK_BACKEND', 'Post-Linking Backend', ['Automatic', 'LegacySwift', 'Custom', 'Disabled', 'Adaptive'], 'Automatic'), ('LEGACY_BUILD_SCRIPT', 'Build Backend Script', None, ''), ('LEGACY_LINK_SCRIPT', 'Linking Backend Script', None, ''), ('LEGACY_POSTLINK_SCRIPT', 'Post-Linking Backend Script', None, ''), ('LEGACY_WASM_RUNTIME', 'WebAssembly Runtime', ['Automatic', 'WAMR', 'CyberKit'], 'Automatic'), ('LEGACY_ENABLE_JIT', 'Enable JIT', ['NO', 'YES'], 'NO'), ('LEGACY_WASM_STARTUP', 'WebAssembly Startup', ['Normal', 'Fast'], 'Normal'), ('LEGACY_WASM_KEEP_FUNCTIONS', 'Keep Prepared WebAssembly Functions', ['NO', 'YES'], 'NO'), ('LEGACY_WASM_KEEP_INSTANCE', 'Keep WebAssembly Instance', ['NO', 'YES'], 'NO'), ('LEGACY_HIDE_EXPECTED_DEPLOYMENT_WARNINGS', 'Hide Expected Deployment Warnings', ['NO', 'YES'], 'NO'), ('LEGACY_BUILD_INTERMEDIATES_DIR', 'Build Intermediates Directory', None, ''), ('LEGACY_BUILD_PRODUCTS_DIR', 'Build Products Directory', None, ''), ('LEGACY_SWIFT_COMPILE_SURFACE', 'Swift Compile Surface', ['Default', 'Swift 5.1.5 Interfaces'], 'Default')]
 
 def options():
     result = []
@@ -267,13 +267,16 @@ def options():
             d['Values'] = values
         if name == 'LEGACY_HIDE_EXPECTED_DEPLOYMENT_WARNINGS':
             d["Description"] = 'Hide only recognized deployment-version warnings from intentional LegacySwift back-deployment inputs in the Xcode console. Keep the complete unfiltered build report in Downloads. Other warnings and errors remain visible.'
+        # LEGACY_CONFIGURABLE_BUILD_SETTINGS_DESCRIPTIONS
+        descriptions={'LEGACY_WASM_STARTUP': 'CyberKit only. Normal prepares and checks the whole module before it starts. Fast prepares each function the first time it is called: large modules start much sooner, but a function that is not valid is reported when it is called (WebAssembly.RuntimeError) instead of when the module is compiled. Modules with fewer than 200 functions are not affected.', 'LEGACY_WASM_KEEP_FUNCTIONS': 'When WebAssembly Startup is Fast, store the prepared functions in the app Library/Caches folder and reuse them at the next launch. The files are renewed automatically when the WebAssembly module or CyberKit changes. Applies to the largest module compiled into the app; for a module loaded by your own code, call legacy_cyberkit_open_cache(bytes, length) before it is compiled and legacy_cyberkit_save_cache() when start-up is over.', 'LEGACY_WASM_KEEP_INSTANCE': 'CyberKit only. NO starts every call of a module compiled into the app from a new instance: memory and globals never carry over. YES uses the same instance for all the calls, as in a web page: much faster, and memory and globals are preserved between calls. In both cases the module itself is prepared only once.', 'LEGACY_HIDE_EXPECTED_DEPLOYMENT_WARNINGS': 'When enabled, hide ld object-file warnings about a newer iOS deployment version and API deprecation warnings specifying an iOS version from the Xcode console. Keep other diagnostics and the complete unfiltered TXT report in Downloads. This display option does not establish runtime compatibility.', 'LEGACY_BUILD_INTERMEDIATES_DIR': 'Empty preserves the existing default. Choose an absolute or project-relative directory on any mounted writable volume for LegacyXcode intermediates, temporary files and build caches. A missing volume is an error, never a fallback to internal storage.', 'LEGACY_BUILD_PRODUCTS_DIR': 'Empty preserves the existing output location. Choose an absolute or project-relative directory on any mounted writable volume for final build products.', 'LEGACY_SWIFT_COMPILE_SURFACE': 'Default preserves the existing compiler profile. Swift 5.1.5 Interfaces selects the historical interface-only Swift compile view for iOS 5.0 without changing the native SDK, linker, or runtime.'}
+        if name in descriptions:d['Description']=descriptions[name]
         result.append(d)
     return result
 
 def parse_spec(p):
     q = subprocess.run(['/usr/bin/plutil', '-convert', 'xml1', '-o', '-', str(p)], capture_output=True, timeout=30)
     if q.returncode:
-        raise RuntimeError('Specifica non leggibile: ' + str(p) + ' ' + q.stderr.decode(errors='replace'))
+        raise RuntimeError('Unreadable specification: ' + str(p) + ' ' + q.stderr.decode(errors='replace'))
     return plistlib.loads(q.stdout)
 
 def native_entries(data):
@@ -391,6 +394,12 @@ def make_templates(seeds, external):
         for filename in files:
             definitions[filename] = {'Path': filename, 'TargetIndices': [0] if Path(filename).suffix in suffixes else []}
         data = {'Kind': 'Xcode.Xcode3.ProjectTemplateUnitKind', 'Identifier': 'org.legacyxcode.' + kind, 'Concrete': True, 'Description': seed['description'], 'Summary': seed['description'], 'Platforms': ['com.apple.platform.iphoneos'], 'SortOrder': 100 + len(output), 'Project': {'SDK': 'iphoneos', 'Configurations': {'Debug': {}, 'Release': {}}, 'SharedSettings': common}, 'Targets': targets, 'Nodes': list(files), 'Definitions': definitions, 'Options': [{'Identifier': 'productName', 'Name': 'Product Name:', 'Description': 'Name of the application.', 'Type': 'text', 'Required': True, 'NotPersisted': True, 'EmptyReplacement': 'LegacyApp'}, {'Identifier': 'legacyBundlePrefix', 'Name': 'Organization Identifier:', 'Description': 'Reverse-DNS bundle identifier prefix.', 'Type': 'text', 'Required': True, 'Default': 'org.legacyxcode', 'NotPersisted': False}]}
+        # Application target is the settings authority.
+        for key in ('IPHONEOS_DEPLOYMENT_TARGET', 'LEGACY_BUILD_BACKEND', 'LEGACY_LINK_BACKEND', 'LEGACY_POSTLINK_BACKEND', 'LEGACY_BUILD_SCRIPT', 'LEGACY_LINK_SCRIPT', 'LEGACY_POSTLINK_SCRIPT', 'LEGACY_WASM_RUNTIME', 'LEGACY_ENABLE_JIT', 'LEGACY_WASM_STARTUP', 'LEGACY_WASM_KEEP_FUNCTIONS', 'LEGACY_WASM_KEEP_INSTANCE', 'LEGACY_HIDE_EXPECTED_DEPLOYMENT_WARNINGS', 'LEGACY_BUILD_INTERMEDIATES_DIR', 'LEGACY_BUILD_PRODUCTS_DIR', 'LEGACY_SWIFT_COMPILE_SURFACE'):
+            project_settings=data['Project']['SharedSettings']
+            if key in project_settings:
+                need(data['Targets'][0]['SharedSettings'].get(key)==project_settings[key],'Unexpected template default '+key)
+                del project_settings[key]
         files['TemplateInfo.plist'] = plistlib.dumps(data, sort_keys=False)
         files['TemplateIcon.png'] = base64.b64decode(ICONS[kind])
         output[name] = files
@@ -412,7 +421,7 @@ def add_load_command(p):
         fat64 = magic.endswith(b'\xbf')
         n = struct.unpack_from('>I', b, 4)[0]
         if n > 64:
-            raise RuntimeError('Fat header inatteso')
+            raise RuntimeError('Unexpected fat header')
         candidates = []
         for i in range(n):
             pos = 8 + i * (32 if fat64 else 20)
@@ -421,31 +430,31 @@ def add_load_command(p):
             if c == cpu:
                 candidates.append((off, size))
         if len(candidates) != 1:
-            raise RuntimeError('Slice 64-bit non univoca')
+            raise RuntimeError('Ambiguous 64-bit slice')
         off, size = candidates[0]
     else:
         off, size = (0, len(b))
     if off + size > len(b) or u32(off) != 4277009103 or u32(off + 4) != cpu:
-        raise RuntimeError('Mach-O 64-bit inatteso')
+        raise RuntimeError('Unexpected 64-bit Mach-O')
     n, sz = struct.unpack_from('<II', b, off + 16)
     pos = off + 32
     end = pos + sz
     if end > off + size or n > 10000:
-        raise RuntimeError('Load commands non validi')
+        raise RuntimeError('Invalid load commands')
     limits = []
     for _ in range(n):
         typ, cs = struct.unpack_from('<II', b, pos)
         if cs < 8 or cs % 8 or pos + cs > end:
-            raise RuntimeError('Load command invalido')
+            raise RuntimeError('Invalid load command')
         if typ == 25:
             if cs < 72:
-                raise RuntimeError('Segmento invalido')
+                raise RuntimeError('Invalid segment')
             fo, fs = (u64(pos + 40), u64(pos + 48))
             if fo and fs:
                 limits.append(fo)
             ns = u32(pos + 64)
             if 72 + 80 * ns > cs:
-                raise RuntimeError('Sezioni invalide')
+                raise RuntimeError('Invalid sections')
             for j in range(ns):
                 sp = pos + 72 + j * 80
                 so = u32(sp + 48)
@@ -453,11 +462,11 @@ def add_load_command(p):
                     limits.append(so)
         pos += cs
     if pos != end or not limits:
-        raise RuntimeError('Layout Mach-O non riconosciuto')
+        raise RuntimeError('Unrecognized Mach-O layout')
     name = b'@executable_path/../Frameworks/libLegacyXcodeMenu.dylib\x00'
     length = 24 + len(name) + 7 & ~7
     if end + length > off + min(limits) or end + length > off + size or any(b[end:end + length]):
-        raise RuntimeError('Header padding insufficiente: nessuna modifica applicata')
+        raise RuntimeError('Not enough header padding: nothing was changed')
     command = struct.pack('<6I', 12, length, 24, 0, 65536, 65536) + name
     b[end:end + length] = command.ljust(length, b'\x00')
     struct.pack_into('<II', b, off + 16, n + 1, sz + length)
@@ -659,7 +668,7 @@ def template_payload(app, state, selected):
     if 'CyberKit' in selected and 'WASM' not in selected and 'Legacy Full Stack App.xctemplate' in out:
         files=out['Legacy Full Stack App.xctemplate']
         t=plistlib.loads(files['TemplateInfo.plist'])
-        for settings in (t['Project']['SharedSettings'],t['Targets'][0]['SharedSettings']):
+        for settings in (t['Targets'][0]['SharedSettings'],):
             settings['IPHONEOS_DEPLOYMENT_TARGET']='5.0'
             settings['LEGACY_WASM_RUNTIME']='CyberKit'
         files['TemplateInfo.plist']=plistlib.dumps(t,sort_keys=False)
@@ -694,8 +703,8 @@ def write_templates(app, state, output):
 
 # Archive layout for the portable LegacyXcode release.
 
-PACKAGE_GROUPS = {'LegacyXcode-Core-0.1.tar.gz': 'LegacyXcode', 'LegacySwift-0.1-macos-arm64.tar.gz': 'LegacyXcode', 'LegacySwift-0.1-macos-x86_64.tar.gz': 'LegacyXcode', 'LegacySwift-0.1-ios-arm64.tar.gz': 'LegacyXcode', 'LegacySwift-0.1-runtime-ios-armv7.tar.gz': 'LegacySwift', 'LegacyGo-0.1-macos-arm64.tar.gz': 'LegacyGo', 'LegacyRust-0.1-macos-arm64.tar.gz': 'LegacyRust', 'LegacyWASM-0.1-ios-armv7.tar.gz': 'LegacyWasm', 'LegacyCyberKit-0.1-ios-armv7.tar.gz': 'LegacyWasm', 'LegacyGo-0.1-macos-x86_64.tar.gz': 'LegacyGo', 'LegacyRust-0.1-macos-x86_64.tar.gz': 'LegacyRust'}
-PACKAGE_CATALOG = {'format': 'legacyxcode-release-v1', 'version': '0.1', 'host': 'arm64', 'components': {'Core Runtime': {'file': 'LegacySwift-0.1-runtime-ios-armv7.tar.gz', 'bytes': 69122022, 'sha256': '44471f7142457f26c8651a8d354f56bd3eea6091e2b376da8a7a533b8e9b662a', 'configuration': {'runtime': 'Packages/LegacySwift-runtime-ios-armv7/LegacySwift-Runtime', 'link_tool': 'Packages/LegacySwift/Tools/legacy-link-package.py'}}, 'Swift': {'file': 'LegacySwift-0.1-macos-arm64.tar.gz', 'bytes': 389024634, 'sha256': '89382f7aea171735f2a86a76e124de8b64e088999c61c50701583e68eb7c446f', 'configuration': {'swift_frontend': 'Packages/LegacySwift-macos-arm64/macos-arm64/compiler/bin/swift-frontend', 'swift_resources': 'Packages/SwiftResources'}}, 'Go': {'file': 'LegacyGo-0.1-macos-arm64.tar.gz', 'bytes': 76059595, 'sha256': 'dcb5e1d9b203d60536750b1b903264c04a7bf7ba939032e49d6fa35c5d353c47', 'configuration': {'go_root': 'Packages/LegacyGo-macos-arm64'}}, 'Rust': {'file': 'LegacyRust-0.1-macos-arm64.tar.gz', 'bytes': 184638032, 'sha256': 'eb39db4eaeba7bf668e09d9648dd0f92b2f06f8ea205d9f15b185fcfdeaf266f', 'configuration': {'rust_root': 'Packages/LegacyRust-macos-arm64'}}, 'CyberKit': {'file': 'LegacyCyberKit-0.1-ios-armv7.tar.gz', 'bytes': 56357615, 'sha256': 'af652da1485a788be5c84767c66f1257cf9a8dfffa1a39af28e48a3a2d070217', 'configuration': {'cyberkit': 'Packages/LegacyCyberKit'}}, 'WASM': {'file': 'LegacyWASM-0.1-ios-armv7.tar.gz', 'bytes': 200648, 'sha256': 'f40daacd460d970f7fdbbfb13d07df1903c2e47090e52bdcdbfb7a5cfd56aadb', 'configuration': {'wasm': {'archive': 'Packages/LegacyWASM/lib/libWAMR-armv7.a', 'headers': 'Packages/LegacyWASM/include', 'sha256': 'bc71ba2d12c4e0a1703ada97f17ee38246959974d0c73a9f1b3b0f8b0f1960c7'}}}}, 'standalone_frontends': {'macos-x86_64': {'file': 'LegacySwift-0.1-macos-x86_64.tar.gz', 'bytes': 397118658, 'sha256': 'b5f1413fd6e32d6340b9a4b22993e592cc82a43af33e25d4a849e3afffce46de', 'host': 'macos-x86_64', 'standalone': True, 'frontends': {'bin/swift-frontend': '8b6157f629ca258b5848230b8adec638bbabe039dd1b5d1a3dede447e60c317f'}}, 'ios-arm64': {'file': 'LegacySwift-0.1-ios-arm64.tar.gz', 'bytes': 247660239, 'sha256': 'e1d5acdf7b0fc5235801f5681dcb93180fb43e0fc7ffc14b2f18a6fbbd56b8f1', 'host': 'ios-arm64', 'standalone': True, 'frontends': {'ios-arm64/toolchains/swift563-legacy/usr/bin/swift-frontend': '662d595c483ae815abb9871e005165d3093e158f10bc3d15947cc7621c1c7be9', 'ios-arm64/toolchains/swift563-arm64/usr/bin/swift-frontend': 'f41004ab0c401a74d15404e6fd6eeb771ca9b564424057f4e999256c7a396b3a'}}}, 'host_variants': {'arm64': {'Swift': {'file': 'LegacySwift-0.1-macos-arm64.tar.gz', 'bytes': 389024634, 'sha256': '89382f7aea171735f2a86a76e124de8b64e088999c61c50701583e68eb7c446f', 'configuration': {'swift_frontend': 'Packages/LegacySwift-macos-arm64/macos-arm64/compiler/bin/swift-frontend', 'swift_resources': 'Packages/SwiftResources'}}, 'Go': {'file': 'LegacyGo-0.1-macos-arm64.tar.gz', 'bytes': 76059595, 'sha256': 'dcb5e1d9b203d60536750b1b903264c04a7bf7ba939032e49d6fa35c5d353c47', 'configuration': {'go_root': 'Packages/LegacyGo-macos-arm64'}}, 'Rust': {'file': 'LegacyRust-0.1-macos-arm64.tar.gz', 'bytes': 184638032, 'sha256': 'eb39db4eaeba7bf668e09d9648dd0f92b2f06f8ea205d9f15b185fcfdeaf266f', 'configuration': {'rust_root': 'Packages/LegacyRust-macos-arm64'}}}, 'x86_64': {'Swift': {'file': 'LegacySwift-0.1-macos-x86_64.tar.gz', 'bytes': 397118658, 'sha256': 'b5f1413fd6e32d6340b9a4b22993e592cc82a43af33e25d4a849e3afffce46de', 'configuration': {'swift_frontend': 'Packages/LegacySwift-macos-x86_64/bin/swift-frontend', 'swift_resources': 'Packages/SwiftResources'}}, 'Go': {'file': 'LegacyGo-0.1-macos-x86_64.tar.gz', 'bytes': 103852577, 'sha256': 'd53f53c443c6b1620ff46d46de750324a924a9f06798df05b4cac59362340a42', 'configuration': {'go_root': 'Packages/LegacyGo-macos-x86_64'}}, 'Rust': {'file': 'LegacyRust-0.1-macos-x86_64.tar.gz', 'bytes': 156473128, 'sha256': 'b6f122be24a44287e42171aab4c0ee4000927ed525a7b69431f77ea98c606152', 'configuration': {'rust_root': 'Packages/LegacyRust-macos-x86_64'}}}}}
+PACKAGE_GROUPS = {'LegacyXcode-Core-0.1.tar.gz': 'LegacyXcode', 'LegacySwift-0.1-macos-arm64.tar.gz': 'LegacyXcode', 'LegacySwift-0.1-macos-x86_64.tar.gz': 'LegacyXcode', 'LegacySwift-0.1-ios-arm64.tar.gz': 'LegacyXcode', 'LegacySwift-0.1-runtime-ios-armv7.tar.gz': 'LegacySwift', 'LegacyGo-0.1-macos-arm64.tar.gz': 'LegacyGo', 'LegacyRust-0.1-macos-arm64.tar.gz': 'LegacyRust', 'LegacyWASM-0.1-ios-armv7.tar.gz': 'LegacyWasm', 'LegacyCyberKit-0.2-ios-armv7.tar.gz': 'LegacyWasm', 'LegacyGo-0.1-macos-x86_64.tar.gz': 'LegacyGo', 'LegacyRust-0.1-macos-x86_64.tar.gz': 'LegacyRust'}
+PACKAGE_CATALOG = {'format': 'legacyxcode-release-v1', 'version': '0.1', 'host': 'arm64', 'components': {'Core Runtime': {'file': 'LegacySwift-0.1-runtime-ios-armv7.tar.gz', 'bytes': 69124560, 'sha256': 'acc4f79f9c48e3592a8a18dbb9c952b07f7caa7742dcb1f18ac32387cc5ee974', 'configuration': {'runtime': 'Packages/LegacySwift-runtime-ios-armv7/LegacySwift-Runtime', 'link_tool': 'Packages/LegacySwift/Tools/legacy-link-package.py'}}, 'Swift': {'file': 'LegacySwift-0.1-macos-arm64.tar.gz', 'bytes': 389024634, 'sha256': '89382f7aea171735f2a86a76e124de8b64e088999c61c50701583e68eb7c446f', 'configuration': {'swift_frontend': 'Packages/LegacySwift-macos-arm64/macos-arm64/compiler/bin/swift-frontend', 'swift_resources': 'Packages/SwiftResources'}}, 'Go': {'file': 'LegacyGo-0.1-macos-arm64.tar.gz', 'bytes': 76059595, 'sha256': 'dcb5e1d9b203d60536750b1b903264c04a7bf7ba939032e49d6fa35c5d353c47', 'configuration': {'go_root': 'Packages/LegacyGo-macos-arm64'}}, 'Rust': {'file': 'LegacyRust-0.1-macos-arm64.tar.gz', 'bytes': 184638032, 'sha256': 'eb39db4eaeba7bf668e09d9648dd0f92b2f06f8ea205d9f15b185fcfdeaf266f', 'configuration': {'rust_root': 'Packages/LegacyRust-macos-arm64'}}, 'CyberKit': {'file': 'LegacyCyberKit-0.2-ios-armv7.tar.gz', 'bytes': 40477364, 'sha256': 'd2ee8305cd2fa681a8f16ed6f70375ddb8aebbfe5788a51a2f29364287fe78ce', 'configuration': {'cyberkit': 'Packages/LegacyCyberKit'}}, 'WASM': {'file': 'LegacyWASM-0.1-ios-armv7.tar.gz', 'bytes': 200648, 'sha256': 'f40daacd460d970f7fdbbfb13d07df1903c2e47090e52bdcdbfb7a5cfd56aadb', 'configuration': {'wasm': {'archive': 'Packages/LegacyWASM/lib/libWAMR-armv7.a', 'headers': 'Packages/LegacyWASM/include', 'sha256': 'bc71ba2d12c4e0a1703ada97f17ee38246959974d0c73a9f1b3b0f8b0f1960c7'}}}}, 'standalone_frontends': {'macos-x86_64': {'file': 'LegacySwift-0.1-macos-x86_64.tar.gz', 'bytes': 397118658, 'sha256': 'b5f1413fd6e32d6340b9a4b22993e592cc82a43af33e25d4a849e3afffce46de', 'host': 'macos-x86_64', 'standalone': True, 'frontends': {'bin/swift-frontend': '8b6157f629ca258b5848230b8adec638bbabe039dd1b5d1a3dede447e60c317f'}}, 'ios-arm64': {'file': 'LegacySwift-0.1-ios-arm64.tar.gz', 'bytes': 247660239, 'sha256': 'e1d5acdf7b0fc5235801f5681dcb93180fb43e0fc7ffc14b2f18a6fbbd56b8f1', 'host': 'ios-arm64', 'standalone': True, 'frontends': {'ios-arm64/toolchains/swift563-legacy/usr/bin/swift-frontend': '662d595c483ae815abb9871e005165d3093e158f10bc3d15947cc7621c1c7be9', 'ios-arm64/toolchains/swift563-arm64/usr/bin/swift-frontend': 'f41004ab0c401a74d15404e6fd6eeb771ca9b564424057f4e999256c7a396b3a'}}}, 'host_variants': {'arm64': {'Swift': {'file': 'LegacySwift-0.1-macos-arm64.tar.gz', 'bytes': 389024634, 'sha256': '89382f7aea171735f2a86a76e124de8b64e088999c61c50701583e68eb7c446f', 'configuration': {'swift_frontend': 'Packages/LegacySwift-macos-arm64/macos-arm64/compiler/bin/swift-frontend', 'swift_resources': 'Packages/SwiftResources'}}, 'Go': {'file': 'LegacyGo-0.1-macos-arm64.tar.gz', 'bytes': 76059595, 'sha256': 'dcb5e1d9b203d60536750b1b903264c04a7bf7ba939032e49d6fa35c5d353c47', 'configuration': {'go_root': 'Packages/LegacyGo-macos-arm64'}}, 'Rust': {'file': 'LegacyRust-0.1-macos-arm64.tar.gz', 'bytes': 184638032, 'sha256': 'eb39db4eaeba7bf668e09d9648dd0f92b2f06f8ea205d9f15b185fcfdeaf266f', 'configuration': {'rust_root': 'Packages/LegacyRust-macos-arm64'}}}, 'x86_64': {'Swift': {'file': 'LegacySwift-0.1-macos-x86_64.tar.gz', 'bytes': 397118658, 'sha256': 'b5f1413fd6e32d6340b9a4b22993e592cc82a43af33e25d4a849e3afffce46de', 'configuration': {'swift_frontend': 'Packages/LegacySwift-macos-x86_64/bin/swift-frontend', 'swift_resources': 'Packages/SwiftResources'}}, 'Go': {'file': 'LegacyGo-0.1-macos-x86_64.tar.gz', 'bytes': 103852577, 'sha256': 'd53f53c443c6b1620ff46d46de750324a924a9f06798df05b4cac59362340a42', 'configuration': {'go_root': 'Packages/LegacyGo-macos-x86_64'}}, 'Rust': {'file': 'LegacyRust-0.1-macos-x86_64.tar.gz', 'bytes': 156473128, 'sha256': 'b6f122be24a44287e42171aab4c0ee4000927ed525a7b69431f77ea98c606152', 'configuration': {'rust_root': 'Packages/LegacyRust-macos-x86_64'}}}}}
 def package_path(folder,entry):
     name=entry['file']
     need(Path(name).name==name and name.endswith('.tar.gz'),'Invalid package filename')
