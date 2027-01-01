@@ -1390,6 +1390,17 @@ def _legacy_dispatch(chosen, *args, **kwargs):
     bound.arguments['s'] = _legacy_ios4_jit_settings(bound.arguments['proj'], bound.arguments['s'], bound.arguments['folder'])
     return target(*bound.args, **bound.kwargs)
 
+def legacy_ios4_engine(source):
+    """The iOS 4 link recipe was written for the CyberKit 0.1 engine. From 0.2 the function that maps the configuration page
+    is inlined in its caller, and the JIT itself passes doubles as the C functions expect: the rounding bridge must not be added."""
+    edits=[(b"'clEv' in r[0]",b"('clEv' in r[0] or '__call_once_proxy' in r[0])"),
+        (b"    rb_apply_copy(candidates[0],",b"    if b'setupArgumentsImplSoftfp' in rb_locate(candidates[0])[1]:\n        log('DFG_ROUND_ABI_ROUTE','NOT_NEEDED','ENGINE_USES_THE_C_CONVENTION');return result\n    rb_apply_copy(candidates[0],")]
+    for old,new in edits:
+        if source.count(new)==1:continue
+        if source.count(old)!=1:raise RuntimeError('Unknown iOS 4 link recipe for CyberKit')
+        source=source.replace(old,new)
+    return source
+
 def link_and_package(proj, m, d, s, cfg, link, post, folder, obj, module, env, native_objects=(), uses_swift=True, rust_archives=(), go_archives=(), wasm_archives=()):
     import types, base64
     deployment=s['IPHONEOS_DEPLOYMENT_TARGET'];cyber=bool(s.get('_LEGACY_CYBERKIT_ROOT'))
@@ -1398,7 +1409,9 @@ def link_and_package(proj, m, d, s, cfg, link, post, folder, obj, module, env, n
     try:
         chosen=linker
         if deployment=='4.1':
-            source=base64.b64encode((base/'Compatibility/iOS4-armv7/ios4-link.py').read_bytes())
+            source=(base/'Compatibility/iOS4-armv7/ios4-link.py').read_bytes()
+            if cyber:source=legacy_ios4_engine(source)
+            source=base64.b64encode(source)
         elif deployment=='6.0' or ascl_runtime:
             atlas=base/'Providers'/'Atlas';s=dict(s,_LEGACY_ATLAS_ROOT=str(atlas),_LEGACY_ATLAS_DATABASE=str(base/'Providers/ASCL/ios7-runtime.sqlite' if ascl_runtime else atlas/'ios6-runtime.sqlite'))
             nm=folder/'nm-armv7';nm.write_text('#!/bin/bash\nexec '+shlex.quote(str(DEV/'Toolchains/XcodeDefault.xctoolchain/usr/bin/nm'))+' -arch armv7 "$@"\n');nm.chmod(0o755)
